@@ -364,15 +364,22 @@ include Makefile.common
 # ORE support: make ORE=1 SMELT_DIR=/path/to/oxyromon/crates/smelt-rs, the
 # same tree dolphin's CMake option wants, built with:
 #   (cd crates/smelt-rs && cargo build --release)
-# It is a Rust staticlib: build it for the host you link, and on linux only.
+# It is a Rust staticlib: build it for the target you link: on Windows,
+# with --target x86_64-pc-windows-gnu, for MinGW.
 ifeq ($(ORE),1)
-  ifeq ($(filter linux unix,$(platform)),)
-    $(error ORE=1 is wired for the linux target only; the other platforms need libsmelt's native-static-libs for their own libc)
+  ifeq ($(filter linux unix win,$(platform)),)
+    $(error ORE=1 is wired for linux and win only; the other platforms need libsmelt's native-static-libs for their own libc)
   else
     SMELT_DIR ?= ../oxyromon/crates/smelt-rs
     CXXFLAGS += -DHAVE_ORE -I$(SMELT_DIR)/include
     # libstd's own dependencies, from rustc --print native-static-libs
-    LDFLAGS += $(SMELT_DIR)/target/release/libsmelt.a -lpthread -ldl -lm -lrt -lutil
+    ifeq ($(platform),win)
+      SMELT_LIB ?= $(SMELT_DIR)/target/x86_64-pc-windows-gnu/release/libsmelt.a
+      LDFLAGS += $(SMELT_LIB) -lbcrypt -ladvapi32 -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
+    else
+      SMELT_LIB ?= $(SMELT_DIR)/target/release/libsmelt.a
+      LDFLAGS += $(SMELT_LIB) -lpthread -ldl -lm -lrt -lutil
+    endif
   endif
 endif
 
